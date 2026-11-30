@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>猜拳冒險者｜互動遊戲</title>
+<style>
+:root{--ink:#24324b;--blue:#dff1ff;--gold:#ffe6a6;--accent:#547db8;--panel:#fff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:var(--ink);
+background:radial-gradient(circle at top left,#fff7d9,transparent 38%),linear-gradient(135deg,#dff2ff,#edf4ff 55%,#fff0cf);
+display:grid;place-items:center;padding:24px}
+main{width:min(760px,100%);background:#ffffffdf;border:2px solid #fff;border-radius:28px;padding:clamp(20px,4vw,38px);box-shadow:0 18px 55px #526b8a2b}
+header{text-align:center;margin-bottom:24px}h1{font-size:clamp(1.8rem,5vw,2.7rem);margin:0 0 8px}header p{margin:0;color:#60718c}
+.panel{background:var(--panel);border:1px solid #dce7f3;border-radius:20px;padding:20px;margin:16px 0}
+label{display:block;font-weight:700;margin-bottom:8px}
+input{width:100%;padding:13px 14px;border:1.5px solid #cbd8e8;border-radius:12px;font:inherit}
+.equipment-grid,.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:13px 15px;font-weight:750;transition:.15s}
+button:hover{transform:translateY(-2px);filter:brightness(1.02)}
+button:focus-visible,input:focus-visible{outline:3px solid #84b6f2;outline-offset:2px}
+.equip{background:#f3f7fc;border:2px solid transparent;text-align:left;min-height:118px;color:var(--ink)}
+.equip.selected{border-color:var(--accent);background:#eaf3ff}
+.equip strong{display:block;font-size:1.02rem;margin-bottom:7px}
+.equip small{font-weight:500;line-height:1.45;display:block;color:#64748b}
+.primary{background:var(--accent);color:white;width:100%;margin-top:16px}
+.choice{background:#f2f7ff;color:var(--ink);font-size:1.1rem;padding:18px 8px;border:2px solid transparent}
+.choice span{display:block;font-size:2rem;margin-bottom:5px}
+.choice:hover{border-color:#91b5e4}
+.scoreboard{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}
+.score{padding:15px;border-radius:16px;background:#edf5ff}
+.score:last-child{background:#fff4dc}
+.score b{display:block;font-size:2rem}
+.progress{height:9px;background:#e9eef5;border-radius:20px;overflow:hidden;margin-top:14px}
+.progress div{height:100%;background:linear-gradient(90deg,#6f9edc,#f0c46b);width:0;transition:width .25s}
+.status{text-align:center;min-height:30px;font-weight:700;margin:16px 0 4px}
+.log{max-height:190px;overflow:auto;font-size:.92rem;color:#596b83;line-height:1.7}
+.log p{margin:4px 0;border-bottom:1px dashed #e7edf4;padding-bottom:4px}
+.hidden{display:none!important}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.secondary{background:#edf2f8;color:var(--ink);flex:1}
+@media(max-width:560px){.equipment-grid{grid-template-columns:1fr}.equip{min-height:auto}.choices{gap:7px}.choice{font-size:.95rem;padding:14px 4px}.choice span{font-size:1.6rem}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>⚔️ 猜拳冒險者 ⚔️</h1><p>選擇你的裝備，挑戰電腦！率先取得 5 勝即可成為猜拳大師。</p></header>
+
+<section id="setup">
+  <div class="panel">
+    <label for="playerName">冒險者名稱</label>
+    <input id="playerName" maxlength="16" placeholder="輸入你的冒險者名字">
+  </div>
+  <div class="panel">
+    <label>選擇你的裝備</label>
+    <div class="equipment-grid">
+      <button class="equip selected" data-equip="1"><strong>⌨️ 黃金鍵盤</strong><small>每場可重抽電腦的拳一次。</small></button>
+      <button class="equip" data-equip="2"><strong>🪄 魔法魔杖</strong><small>看牌後可更改自己的拳一次。</small></button>
+      <button class="equip" data-equip="3"><strong>⚔️ 傳說之劍</strong><small>平手時也能獲得 1 勝。</small></button>
+    </div>
+    <button class="primary" id="startBtn">開始冒險 →</button>
+  </div>
+</section>
+
+<section id="game" class="hidden">
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <strong id="welcome"></strong><span id="equipmentLabel"></span>
+    </div>
+    <p style="color:#64748b;margin:8px 0 16px">第 <b id="round">1</b> 回合</p>
+    <div class="scoreboard">
+      <div class="score">🧑‍🚀 <span id="nameLabel">你</span><b id="playerScore">0</b><small>勝</small></div>
+      <div class="score">💻 電腦<b id="computerScore">0</b><small>勝</small></div>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+  </div>
+  <div class="panel">
+    <label>請出拳</label>
+    <div class="choices">
+      <button class="choice" data-choice="剪刀"><span>✌️</span>剪刀</button>
+      <button class="choice" data-choice="石頭"><span>✊</span>石頭</button>
+      <button class="choice" data-choice="布"><span>✋</span>布</button>
+    </div>
+    <div class="status" id="status" aria-live="polite">選擇剪刀、石頭或布開始回合！</div>
+    <div id="result" style="text-align:center;color:#64748b"></div>
+  </div>
+  <div class="panel">
+    <strong>📜 冒險紀錄</strong><div class="log" id="log"><p>冒險開始！祝你好運。</p></div>
+  </div>
+  <button class="secondary" id="restartBtn" style="width:100%">重新開始本場</button>
+</section>
+
+<section id="end" class="panel hidden" style="text-align:center">
+  <h2 id="endTitle">🌟 最終結果 🌟</h2><p id="endMessage"></p>
+  <div class="modal-actions"><button class="primary" id="againBtn" style="margin:0">再玩一次</button><button class="secondary" id="homeBtn">返回裝備選擇</button></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const options=["剪刀","石頭","布"];
+const names={"1":"黃金鍵盤","2":"魔法魔杖","3":"傳說之劍"};
+let equipment="1",name="冒險者",playerWins=0,computerWins=0,round=1,keyboardUsed=false,wandUsed=false,locked=false;
+document.querySelectorAll(".equip").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll(".equip").forEach(b=>b.classList.remove("selected"));
+  btn.classList.add("selected");equipment=btn.dataset.equip;
+}));
+function show(section){["setup","game","end"].forEach(id=>$(id).classList.toggle("hidden",id!==section));}
+function start(){
+  name=$("playerName").value.trim()||"冒險者";
+  playerWins=computerWins=0;round=1;keyboardUsed=wandUsed=false;locked=false;
+  $("welcome").textContent=`歡迎勇敢的冒險者【${name}】！`;
+  $("nameLabel").textContent=name;$("equipmentLabel").textContent=`裝備：${names[equipment]}`;
+  $("log").innerHTML="<p>冒險開始！祝你好運。</p>";updateScore();$("result").textContent="";
+  $("status").textContent="選擇剪刀、石頭或布開始回合！";show("game");
+}
+function updateScore(){
+  $("round").textContent=round;$("playerScore").textContent=playerWins;$("computerScore").textContent=computerWins;
+  $("progressBar").style.width=(Math.max(playerWins,computerWins)/5*100)+"%";
+}
+function addLog(text){const p=document.createElement("p");p.textContent=text;$("log").prepend(p);}
+function finish(){
+  locked=true;show("end");
+  if(playerWins>=5){$("endTitle").textContent="🏆 恭喜獲勝！";$("endMessage").textContent=`${name} 以 ${playerWins}：${computerWins} 獲勝！你成為了猜拳大師！`;}
+  else{$("endTitle").textContent="💻 電腦獲勝";$("endMessage").textContent=`電腦以 ${computerWins}：${playerWins} 獲得最終勝利，下次再來挑戰吧！`;}
+}
+function play(playerChoice){
+  if(locked)return;
+  let computerChoice=options[Math.floor(Math.random()*3)];
+  if(equipment==="1"&&!keyboardUsed&&confirm("要使用黃金鍵盤重抽電腦的拳嗎？")){
+    computerChoice=options[Math.floor(Math.random()*3)];keyboardUsed=true;addLog("✨ 黃金鍵盤發動！電腦重新出拳！");
+  }
+  let shownComputer=computerChoice;
+  if(equipment==="2"&&!wandUsed&&confirm(`你出了「${playerChoice}」，電腦出了「${computerChoice}」。要使用魔法魔杖更改自己的拳嗎？`)){
+    const answer=prompt("請重新出拳：剪刀、石頭或布");
+    if(answer!==null){const normalized=answer.trim();if(options.includes(normalized)){playerChoice=normalized;wandUsed=true;addLog(`🪄 魔法魔杖發動！你改成了：${playerChoice}`);}else alert("輸入無效，本回合保留原本的拳。");}
+  }
+  let message="";
+  if(playerChoice===computerChoice){
+    if(equipment==="3"){playerWins++;message="⚔️ 傳說之劍發動！平手也獲得 1 勝！";}
+    else message="平手！雙方都沒有得分。";
+  }else if((playerChoice==="剪刀"&&computerChoice==="布")||(playerChoice==="石頭"&&computerChoice==="剪刀")||(playerChoice==="布"&&computerChoice==="石頭")){
+    playerWins++;message="🎉 這回合你贏了！";
+  }else{computerWins++;message="💻 這回合電腦贏了！";}
+  $("status").textContent=message;
+  $("result").textContent=`你出了 ${playerChoice}　｜　電腦出了 ${shownComputer}`;
+  addLog(`第 ${round} 回合：你出 ${playerChoice}、電腦出 ${shownComputer}。${message}`);
+  round++;updateScore();
+  if(playerWins>=5||computerWins>=5){finish();}
+}
+document.querySelectorAll(".choice").forEach(btn=>btn.addEventListener("click",()=>play(btn.dataset.choice)));
+$("startBtn").addEventListener("click",start);
+$("restartBtn").addEventListener("click",start);
+$("againBtn").addEventListener("click",start);
+$("homeBtn").addEventListener("click",()=>show("setup"));
+</script>
+</body>
+</html>
